@@ -11,6 +11,7 @@ import com.dev.tiltmaze3d.ui.game.MazeGameScreen
 class MainActivity : ComponentActivity() {
     private lateinit var tiltSensorManager: TiltSensorManager
 
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tiltSensorManager = TiltSensorManager(this)
