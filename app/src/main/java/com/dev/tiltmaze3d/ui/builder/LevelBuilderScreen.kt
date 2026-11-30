@@ -44,7 +44,6 @@ fun LevelBuilderScreen(
     val walls = remember { mutableStateListOf<WallData>() }
     val traps = remember { mutableStateListOf<TrapData>() }
 
-    // JSON Import Dialog State
     var showImportDialog by remember { mutableStateOf(false) }
     var importJsonText by remember { mutableStateOf("") }
 
@@ -105,7 +104,7 @@ fun LevelBuilderScreen(
             }
         }
 
-        // Interactive Grid Canvas (Tap to place items)
+        // Interactive Grid Canvas
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -117,7 +116,6 @@ fun LevelBuilderScreen(
                     .fillMaxSize()
                     .pointerInput(selectedTool) {
                         detectTapGestures { offset ->
-                            // Pixels ko 10x18 meter grid par snap karein
                             val meterX = ((offset.x / size.width) * 10f * 2).roundToInt() / 2f
                             val meterY = ((offset.y / size.height) * 18f * 2).roundToInt() / 2f
 
@@ -134,7 +132,6 @@ fun LevelBuilderScreen(
                 val scaleX = size.width / 10f
                 val scaleY = size.height / 18f
 
-                // Grid Lines
                 val gridColor = Color(0xFF1A1A32)
                 for (i in 0..10) {
                     drawLine(gridColor, Offset(i * scaleX, 0f), Offset(i * scaleX, size.height), 1.dp.toPx())
@@ -143,7 +140,6 @@ fun LevelBuilderScreen(
                     drawLine(gridColor, Offset(0f, j * scaleY), Offset(size.width, j * scaleY), 1.dp.toPx())
                 }
 
-                // Draw Walls
                 walls.forEach { wall ->
                     drawRoundRect(
                         color = Color(0xFF00F0FF),
@@ -153,7 +149,6 @@ fun LevelBuilderScreen(
                     )
                 }
 
-                // Draw Traps
                 traps.forEach { trap ->
                     drawCircle(
                         color = Color(0xFFBB66FF),
@@ -162,13 +157,12 @@ fun LevelBuilderScreen(
                     )
                 }
 
-                // Draw Spawn & Goal
                 drawCircle(Color(0xFFFF007F), 0.42f * scaleX, Offset(spawn.x * scaleX, spawn.y * scaleY))
                 drawCircle(Color(0xFF00FF88), 0.45f * scaleX, Offset(goal.x * scaleX, goal.y * scaleY))
             }
         }
 
-        // Bottom Action Bar (Share JSON, Import JSON, Play)
+        // Bottom Action Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -205,7 +199,6 @@ fun LevelBuilderScreen(
         }
     }
 
-    // JSON Import Popup Dialog
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },

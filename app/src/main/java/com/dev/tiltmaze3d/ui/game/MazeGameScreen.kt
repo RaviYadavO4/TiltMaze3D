@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,15 +27,21 @@ import com.dev.tiltmaze3d.hardware.HapticManager
 import com.dev.tiltmaze3d.hardware.TiltVector
 import com.dev.tiltmaze3d.model.DefaultLevels
 import com.dev.tiltmaze3d.model.MazeLevel
+import com.dev.tiltmaze3d.model.ScoreStorage
 import com.dev.tiltmaze3d.physics.MazePhysicsWorld
 
 @Composable
 fun MazeGameScreen(
     tilt: TiltVector,
-    level: MazeLevel = DefaultLevels.level1
+    level: MazeLevel = DefaultLevels.level1,
+    onNextLevel: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val hapticManager = remember { HapticManager(context) }
+    val scoreStorage = remember { ScoreStorage(context) }
+
+    // Hamesha latest sensor tilt value ko game loop ke andar bhejne ke liye
+    val currentTilt by rememberUpdatedState(tilt)
 
     val physicsWorld = remember(level) {
         MazePhysicsWorld(
@@ -44,12 +51,15 @@ fun MazeGameScreen(
         }
     }
 
-    var ballPos by remember { mutableStateOf(physicsWorld.getBallPosition()) }
-    var hasWon by remember { mutableStateOf(false) }
-    var elapsedSeconds by remember { mutableFloatStateOf(0f) }
+    var ballPos by remember(level) { mutableStateOf(physicsWorld.getBallPosition()) }
+    var hasWon by remember(level) { mutableStateOf(false) }
+    var isNewRecord by remember(level) { mutableStateOf(false) }
+    var elapsedSeconds by remember(level) { mutableFloatStateOf(0f) }
+    var bestTime by remember(level) { mutableStateOf(scoreStorage.getBestTime(level.name)) }
 
-    // Har 2.5 second mein Laser ON / OFF toggle hoga
     val isLaserActive = ((elapsedSeconds / 2.5f).toInt() % 2) == 0
+    // IMPORTANT FIX: Latest laser ON/OFF state ko 60 FPS loop ke andar update rakhne ke liye
+    val currentLaserActive by rememberUpdatedState(isLaserActive)
 
     // 60 FPS Game Loop
     LaunchedEffect(level) {
@@ -61,7 +71,7 @@ fun MazeGameScreen(
 
                 if (!hasWon) {
                     elapsedSeconds += dt
-                    val hitTrap = physicsWorld.step(dt, tilt, isLaserActive)
+                    val hitTrap = physicsWorld.step(dt, currentTilt, currentLaserActive)
 
                     if (hitTrap) {
                         hapticManager.vibrateTrapHit()
@@ -77,6 +87,8 @@ fun MazeGameScreen(
                     if (dx * dx + dy * dy < 0.6f) {
                         hasWon = true
                         hapticManager.vibrateWin()
+                        isNewRecord = scoreStorage.saveTimeIfBest(level.name, elapsedSeconds)
+                        bestTime = scoreStorage.getBestTime(level.name)
                     }
                 }
             }
@@ -124,7 +136,6 @@ fun MazeGameScreen(
                 if (trap.type == "black_hole") {
                     val center = Offset(trap.x * scaleX, trap.y * scaleY)
                     val r = trap.radius * scaleX
-                    // Outer purple vortex
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(Color.Black, Color(0xFF7B00FF), Color.Transparent),
@@ -134,7 +145,6 @@ fun MazeGameScreen(
                         radius = r * 1.6f,
                         center = center
                     )
-                    // Dark event horizon core
                     drawCircle(color = Color.Black, radius = r * 0.85f, center = center)
                     drawCircle(
                         color = Color(0xFFBB66FF),
@@ -146,12 +156,10 @@ fun MazeGameScreen(
                     val start = Offset(trap.x * scaleX, trap.y * scaleY)
                     val end = Offset(trap.x2 * scaleX, trap.y2 * scaleY)
 
-                    // Laser Emitters (Nodes)
                     drawCircle(color = Color(0xFFFF2A55), radius = 6.dp.toPx(), center = start)
                     drawCircle(color = Color(0xFFFF2A55), radius = 6.dp.toPx(), center = end)
 
                     if (isLaserActive) {
-                        // Active Red Laser Beam + Outer Glow
                         drawLine(
                             color = Color(0x55FF0033),
                             start = start,
@@ -167,7 +175,6 @@ fun MazeGameScreen(
                             cap = StrokeCap.Round
                         )
                     } else {
-                        // Standby Dashed Warning Line
                         drawLine(
                             color = Color(0x44FF1E56),
                             start = start,
@@ -220,7 +227,43 @@ fun MazeGameScreen(
             )
         }
 
-        // Win Overlay
+        // Top-Left HUD (Level Name, Timer, Best Record & Live Sensor Debug)
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(16.dp)
+                .background(Color(0xAA0A0A16))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = level.name,
+                color = Color(0xFF00F0FF),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+            Text(
+                text = "TIME: ${"%.2f".format(elapsedSeconds)}s",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            bestTime?.let {
+                Text(
+                    text = "BEST: ${"%.2f".format(it)}s",
+                    color = Color(0xFF00FF88),
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Text(
+                text = "SENSOR: ${"%.1f".format(tilt.x)}, ${"%.1f".format(tilt.y)}",
+                color = Color(0xFFFFD700),
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+// Win Overlay
         if (hasWon) {
             Column(
                 modifier = Modifier
@@ -236,16 +279,41 @@ fun MazeGameScreen(
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = {
-                        physicsWorld.resetBall()
-                        elapsedSeconds = 0f
-                        hasWon = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F0FF))
-                ) {
-                    Text("PLAY AGAIN", color = Color.Black, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Time: ${"%.2f".format(elapsedSeconds)}s",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                if (isNewRecord) {
+                    Text(
+                        text = "★ NEW BEST RECORD! ★",
+                        color = Color(0xFFFFD700),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            physicsWorld.resetBall()
+                            elapsedSeconds = 0f
+                            hasWon = false
+                        }
+                    ) {
+                        Text("REPLAY", color = Color.White)
+                    }
+                    if (onNextLevel != null) {
+                        Button(
+                            onClick = onNextLevel,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F0FF))
+                        ) {
+                            Text("NEXT LEVEL >", color = Color.Black, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }

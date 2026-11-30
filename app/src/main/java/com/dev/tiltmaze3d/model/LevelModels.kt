@@ -7,15 +7,15 @@ data class Vec2Data(val x: Float, val y: Float)
 
 @Serializable
 data class WallData(
-    val x: Float,      // Center X (in meters, 0f se 10f ke beech)
-    val y: Float,      // Center Y (in meters, 0f se 18f ke beech)
-    val width: Float,  // Poori chaudai (meters mein)
-    val height: Float  // Poori oonchai (meters mein)
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float
 )
 
 @Serializable
 data class TrapData(
-    val type: String,  // "black_hole" ya "laser" (Phase 3 mein use hoga)
+    val type: String,  // "black_hole" ya "laser"
     val x: Float,
     val y: Float,
     val radius: Float = 0.6f,

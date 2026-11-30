@@ -17,11 +17,10 @@ class HapticManager(context: Context) {
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
 
-    // Wall collision ke liye: takkar ki speed (intensity 0.1f se 1.0f) ke hisaab se vibration
     @RequiresApi(Build.VERSION_CODES.O)
     fun vibrateWallHit(intensity: Float) {
         val clamped = intensity.coerceIn(0.15f, 1.0f)
-        val durationMs = (15 + (clamped * 35)).toLong() // 15ms se 50ms tak
+        val durationMs = (15 + (clamped * 35)).toLong()
         val amplitude = (clamped * 255).toInt().coerceIn(30, 255)
 
         vibrator?.vibrate(
@@ -29,8 +28,6 @@ class HapticManager(context: Context) {
         )
     }
 
-    // Laser ya Black Hole hit hone par double-pulse warning vibration
-    @RequiresApi(Build.VERSION_CODES.O)
     fun vibrateTrapHit() {
         val timings = longArrayOf(0, 70, 50, 120)
         val amplitudes = intArrayOf(0, 220, 0, 255)
@@ -39,8 +36,6 @@ class HapticManager(context: Context) {
         )
     }
 
-    // Level jeetne par celebration pulse
-    @RequiresApi(Build.VERSION_CODES.O)
     fun vibrateWin() {
         val timings = longArrayOf(0, 40, 40, 40, 40, 100)
         val amplitudes = intArrayOf(0, 120, 0, 180, 0, 255)

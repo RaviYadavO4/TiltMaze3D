@@ -26,7 +26,6 @@ class MazePhysicsWorld(
         private set
 
     init {
-        // JBox2D Collision Listener for Haptic Feedback
         world.setContactListener(object : ContactListener {
             override fun beginContact(contact: Contact?) {}
             override fun endContact(contact: Contact?) {}
@@ -35,7 +34,6 @@ class MazePhysicsWorld(
             override fun postSolve(contact: Contact?, impulse: ContactImpulse?) {
                 impulse ?: return
                 val normalImpulse = impulse.normalImpulses.firstOrNull() ?: 0f
-                // Agar takkar ek minimum threshold se tez hai tabhi vibrate karein
                 if (normalImpulse > 1.2f) {
                     val normalizedIntensity = (normalImpulse / 12f).coerceIn(0.15f, 1.0f)
                     onWallHit(normalizedIntensity)
@@ -95,7 +93,8 @@ class MazePhysicsWorld(
         val bodyDef = BodyDef().apply {
             type = BodyType.DYNAMIC
             position.set(spawn.x, spawn.y)
-            linearDamping = 0.6f
+            linearDamping = 0.55f
+            bullet = true
         }
         val circleShape = CircleShape().apply {
             m_radius = ballRadiusMeters
@@ -111,32 +110,30 @@ class MazePhysicsWorld(
         }
     }
 
-    // Returns true agar ball kisi trap (Black Hole ya Active Laser) se takra gayi
     fun step(deltaTimeSeconds: Float, tilt: TiltVector, isLaserActive: Boolean): Boolean {
-        val gravityMultiplier = 2.8f
+        val gravityMultiplier = 3.2f
         world.gravity = Vec2(tilt.x * gravityMultiplier, tilt.y * gravityMultiplier)
 
         val ball = ballBody ?: return false
         val level = currentLevel ?: return false
 
-        // Black Hole gravity pull aur collision check
+        // JBox2D body ko sone (sleep) se bachayein taaki halka tilt bhi turant kaam kare
+        ball.isAwake = true
+
         for (trap in level.traps) {
             if (trap.type == "black_hole") {
                 val dx = trap.x - ball.position.x
                 val dy = trap.y - ball.position.y
                 val dist = hypot(dx, dy)
 
-                // Agar ball black hole ke paas aaye toh thoda khinchav (suction) lagega
                 if (dist < trap.radius * 2.5f && dist > 0.05f) {
                     val pullForce = 6.0f / dist
                     ball.applyForceToCenter(Vec2((dx / dist) * pullForce, (dy / dist) * pullForce))
                 }
-                // Agar center mein gir gayi toh trap hit!
                 if (dist < trap.radius * 0.85f) {
                     return true
                 }
             } else if (trap.type == "laser" && isLaserActive) {
-                // Line segment (x,y -> x2,y2) aur ball center ke beech shortest distance
                 val distToLaser = pointToSegmentDistance(
                     ball.position.x, ball.position.y,
                     trap.x, trap.y, trap.x2, trap.y2
@@ -169,6 +166,7 @@ class MazePhysicsWorld(
         currentLevel?.let { level ->
             ballBody?.setTransform(Vec2(level.spawn.x, level.spawn.y), 0f)
             ballBody?.linearVelocity = Vec2(0f, 0f)
+            ballBody?.isAwake = true
         }
     }
 }

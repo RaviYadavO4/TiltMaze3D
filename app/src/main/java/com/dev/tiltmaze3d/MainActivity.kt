@@ -3,9 +3,7 @@ package com.dev.tiltmaze3d
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -15,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dev.tiltmaze3d.hardware.TiltSensorManager
 import com.dev.tiltmaze3d.model.DefaultLevels
 import com.dev.tiltmaze3d.model.MazeLevel
@@ -31,29 +30,53 @@ class MainActivity : ComponentActivity() {
         setContent {
             val tilt by tiltSensorManager.tiltFlow.collectAsState()
             var isBuilding by remember { mutableStateOf(false) }
-            var activeLevel by remember { mutableStateOf<MazeLevel>(DefaultLevels.level1) }
+            var currentLevelIndex by remember { mutableIntStateOf(0) }
+            var customLevel by remember { mutableStateOf<MazeLevel?>(null) }
+
+            val activeLevel = customLevel ?: DefaultLevels.campaignLevels[currentLevelIndex]
 
             if (isBuilding) {
                 LevelBuilderScreen(
-                    onPlayCustomLevel = { customLevel ->
-                        activeLevel = customLevel
+                    onPlayCustomLevel = { created ->
+                        customLevel = created
                         isBuilding = false
                     },
                     onBack = { isBuilding = false }
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MazeGameScreen(tilt = tilt, level = activeLevel)
+                    MazeGameScreen(
+                        tilt = tilt,
+                        level = activeLevel,
+                        onNextLevel = {
+                            customLevel = null
+                            currentLevelIndex = (currentLevelIndex + 1) % DefaultLevels.campaignLevels.size
+                        }
+                    )
 
-                    // Top-Right "BUILD LEVEL" Floating Button
-                    Button(
-                        onClick = { isBuilding = true },
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC16162A))
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("BUILD LEVEL", color = Color(0xFF00F0FF), fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = { isBuilding = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC16162A))
+                        ) {
+                            Text("BUILD LEVEL", color = Color(0xFF00F0FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+
+                        Button(
+                            onClick = {
+                                customLevel = null
+                                currentLevelIndex = (currentLevelIndex + 1) % DefaultLevels.campaignLevels.size
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC16162A))
+                        ) {
+                            Text("SWITCH LEVEL", color = Color(0xFFFF007F), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
                     }
                 }
             }
